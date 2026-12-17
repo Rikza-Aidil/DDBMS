@@ -1,0 +1,12 @@
+x-shard: &shard
+  image: postgres:16
+  environment:
+    POSTGRES_PASSWORD: secret
+    POSTGRES_DB: siakad
+  command: postgres -c max_prepared_transactions=50
+  volumes: ['./init.sql:/docker-entrypoint-initdb.d/init.sql']
+
+services:
+  shard1: { <<: *shard, ports: ['5433:5432'] }
+  shard2: { <<: *shard, ports: ['5434:5432'] }
+  shard3: { <<: *shard, ports: ['5435:5432'] }

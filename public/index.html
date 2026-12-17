@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Siakad Admin — Konsol Klaster DDBMS</title>
+<style>
+:root{
+  --bg:#f4f7fc;
+  --card:#ffffff;
+  --card-soft:#f8fafd;
+  --fg:#1e293b;
+  --mut:#7b879c;
+  --bd:#e6ecf5;
+  --blue:#2457a7;
+  --blue-dark:#173f82;
+  --blue-soft:#eef4ff;
+  --ok:#16a34a;
+  --ok-soft:#dcfce7;
+  --err:#dc2626;
+  --err-soft:#fee2e2;
+  --s1:#10b981;
+  --s2:#f59e0b;
+  --s3:#38bdf8;
+  --s4:#e11d48;
+  --shadow:0 4px 20px rgba(24,62,124,.05);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--fg);
+  font:14px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+
+/* App Shell */
+.app{
+  display:grid;
+  grid-template-columns:236px 1fr;
+  min-height:100vh;
+}
+@media(max-width:980px){
+  .app{grid-template-columns:1fr}
+}
+
+/* Sidebar Admin */
+.sidebar{
+  background:var(--card);
+  border-right:1px solid var(--bd);
+  padding:1.3rem 1rem;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  position:sticky;
+  top:0;
+  height:100vh;
+  z-index:30;
+}
+@media(max-width:980px){
+  .sidebar{
+    position:fixed;
+    left:-260px;
+    width:244px;
+    transition:left .2s ease;
+    box-shadow:0 12px 32px rgba(15,23,42,.16);
+  }
+  .sidebar.open{left:0}
+}
+.brand{
+  display:flex;
+  align-items:center;
+  gap:.7rem;
+  padding:.2rem .5rem 1.25rem;
+}
+.brand-logo{
+  width:36px;height:36px;border-radius:10px;
+  background:linear-gradient(135deg,#173f82,#3b82f6);
+  color:#fde047;
+  display:grid;place-items:center;
+  box-shadow:0 4px 12px rgba(36,87,167,.25);
+  flex:none;
+}
+.brand-name{font-size:1.15rem;font-weight:800;color:var(--blue-dark);line-height:1.1;display:block}
+.brand-role{font-size:.7rem;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+
+.nav-label{
+  font-size:.67rem;
+  font-weight:700;
+  letter-spacing:.08em;
+  color:#9aa5b8;
+  padding:0 .75rem;
+  margin:1rem 0 .45rem;
+  text-transform:uppercase;
+}
+.nav-list{display:flex;flex-direction:column;gap:.25rem}
+.nav-item{
+  display:flex;
+  align-items:center;
+  gap:.7rem;
+  padding:.62rem .8rem;
+  border-radius:11px;
+  color:#5b677d;
+  font-weight:600;
+  font-size:.86rem;
+  cursor:pointer;
+  border:0;
+  background:transparent;
+  width:100%;
+  text-align:left;
+  transition:all .15s;
+}
+.nav-item:hover{background:var(--card-soft);color:var(--blue)}
+.nav-item.active{background:var(--blue-soft);color:var(--blue)}
+.nav-item svg{flex:none}
+
+.sidebar-footer{
+  border-top:1px solid var(--bd);
+  padding-top:.85rem;
+}
+.cluster-badge{
+  display:flex;
+  align-items:center;
+  gap:.5rem;
+  padding:.55rem .75rem;
+  border-radius:10px;
+  background:var(--card-soft);
+  font-size:.78rem;
+  color:var(--mut);
+  font-weight:600;
+}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mut);flex:none}
+.cluster-badge.online{color:var(--ok);background:var(--ok-soft)}
+.cluster-badge.online .dot{background:var(--ok)}
+.cluster-badge.offline{color:var(--err);background:var(--err-soft)}
+.cluster-badge.offline .dot{background:var(--err)}
+
+/* Main Workspace */
+.workspace{padding:1.15rem 1.5rem 2rem;min-width:0}
+@media(max-width:640px){.workspace{padding:1rem}}
+
+/* Top Bar */
+.topbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:1rem;
+  margin-bottom:1.2rem;
+  flex-wrap:wrap;
+}
+.top-left{display:flex;align-items:center;gap:.75rem;flex:1;min-width:230px}
+.icon-circle{
+  width:38px;height:38px;border-radius:50%;
+  border:1px solid var(--bd);
+  background:var(--card);
+  color:var(--fg);
+  display:grid;place-items:center;
+  cursor:pointer;flex:none;
+  box-shadow:0 2px 8px rgba(15,23,42,.03);
+}
+.icon-circle:hover{border-color:var(--blue);color:var(--blue)}
+.search-pill{
+  flex:1;
+  max-width:520px;
+  display:flex;
+  align-items:center;
+  gap:.55rem;
+  background:var(--card);
+  border:1px solid var(--bd);
+  border-radius:999px;
+  padding:.32rem .45rem .32rem .95rem;
+  box-shadow:0 2px 10px rgba(15,23,42,.03);
+}
+.search-pill svg{color:var(--mut);flex:none}
+.search-pill input{border:0;background:transparent;width:100%;font:inherit;color:var(--fg);outline:none}
+.search-pill button{
+  border:0;background:var(--blue);color:#fff;
+  border-radius:999px;padding:.38rem .9rem;
+  font-size:.8rem;font-weight:600;cursor:pointer;
+}
+.search-pill button:hover{background:var(--blue-dark)}
+
+.top-right{display:flex;align-items:center;gap:.7rem}
+.admin-chip{
+  display:flex;align-items:center;gap:.6rem;
+  background:var(--card);border:1px solid var(--bd);
+  border-radius:999px;padding:.25rem .9rem .25rem .3rem;
+}
+.mini-avatar{
+  width:32px;height:32px;border-radius:50%;
+  background:linear-gradient(135deg,#173f82,#3b82f6);
+  color:#fff;font-weight:700;font-size:.76rem;
+  display:grid;place-items:center;
+}
+.admin-chip b{display:block;font-size:.82rem;line-height:1.15}
+.admin-chip small{display:block;font-size:.7rem;color:var(--mut)}
+
+/* Center + Right Inspector */
+.content-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 330px;
+  gap:1.25rem;
+  align-items:start;
+}
+@media(max-width:1180px){.content-grid{grid-template-columns:1fr}}
+.center-col{display:flex;flex-direction:column;gap:1.2rem;min-width:0}
+.right-col{display:flex;flex-direction:column;gap:1.1rem;min-width:0;position:sticky;top:1rem}
+@media(max-width:1180px){.right-col{position:static}}
+
+/* Hero Banner */
+.hero{
+  position:relative;overflow:hidden;border-radius:18px;
+  padding:1.4rem 1.65rem;color:#fff;
+  background:linear-gradient(125deg,#163b7a 0%,#2457a7 58%,#2f6bc9 100%);
+  box-shadow:0 12px 28px -10px rgba(24,62,124,.45);
+  display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;
+}
+.hero::before,.hero::after{
+  content:"";position:absolute;border-radius:50%;
+  background:rgba(255,255,255,.10);pointer-events:none;
+}
+.hero::before{width:175px;height:175px;right:-35px;top:-45px}
+.hero::after{width:115px;height:115px;right:95px;bottom:-45px;background:rgba(255,255,255,.07)}
+.hero-tag{
+  display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  background:rgba(255,255,255,.16);padding:.18rem .6rem;border-radius:999px;margin-bottom:.45rem;
+}
+.hero h1{margin:0;font-size:1.3rem;font-weight:700;letter-spacing:-.01em;position:relative}
+.hero p{margin:.25rem 0 0;color:rgba(255,255,255,.86);font-size:.84rem;position:relative}
+.hero-stats{position:relative;display:flex;gap:.65rem;flex-wrap:wrap;z-index:1}
+.hero-pill{
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);
+  backdrop-filter:blur(6px);border-radius:12px;padding:.5rem .85rem;
+}
+.hero-pill small{display:block;font-size:.7rem;color:rgba(255,255,255,.82)}
+.hero-pill b{font-size:1.05rem}
+
+/* Cards & Headings */
+.card{
+  background:var(--card);border:1px solid var(--bd);
+  border-radius:18px;padding:1.15rem 1.25rem;
+  box-shadow:var(--shadow);min-width:0;
+}
+.sec-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem;gap:.6rem;flex-wrap:wrap}
+.sec-title{margin:0;font-size:1rem;font-weight:700}
+.sec-sub{display:block;font-size:.77rem;color:var(--mut)}
+.pill-tag{
+  font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
+  padding:.2rem .58rem;border-radius:999px;background:var(--blue-soft);color:var(--blue);
+}
+
+/* Donut Shard Gauges */
+.donut-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+  gap:1rem;
+  margin-top:.35rem;
+}
+.donut-item{display:flex;flex-direction:column;align-items:center;text-align:center;padding:.25rem}
+.ring-wrap{position:relative;width:102px;height:102px;display:grid;place-items:center;margin-bottom:.6rem}
+.ring-wrap svg{transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:#edf2f8;stroke-width:9}
+.ring-fg{fill:none;stroke:var(--c,var(--blue));stroke-width:9;stroke-linecap:round;transition:stroke-dashoffset .45s ease}
+.ring-val{position:absolute;font-size:1.4rem;font-weight:800}
+.donut-legend{display:flex;align-items:center;gap:.45rem;font-size:.82rem}
+.legend-dot{width:14px;height:14px;border-radius:50%;background:var(--c,var(--blue));flex:none}
+.donut-legend b{display:block;font-size:.82rem;text-align:left;line-height:1.15}
+.donut-legend small{display:block;font-size:.72rem;color:var(--mut);text-align:left}
+
+/* Two-col Admin Operations */
+.two-col{display:grid;grid-template-columns:1.25fr 1fr;gap:1.15rem}
+@media(max-width:860px){.two-col{grid-template-columns:1fr}}
+
+/* Mata Kuliah Replica Cards */
+.mk-carousel{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:.85rem}
+.mk-card{
+  background:var(--card);border:1px solid var(--bd);
+  border-radius:16px;padding:.72rem;box-shadow:var(--shadow);
+  transition:transform .15s;
+}
+.mk-card:hover{transform:translateY(-2px)}
+.mk-art{height:84px;border-radius:11px;display:grid;place-items:center;margin-bottom:.65rem}
+.mk-card h3{margin:0 0 .3rem;font-size:.9rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-meta{font-size:.75rem;color:var(--mut);display:flex;flex-direction:column;gap:.18rem}
+.mk-foot{
+  margin-top:.55rem;padding-top:.45rem;border-top:1px solid var(--bd);
+  display:flex;justify-content:space-between;align-items:center;font-size:.74rem;
+}
+.mk-rep{display:flex;align-items:center;gap:.35rem;font-weight:600}
+.mk-rep i{width:18px;height:18px;border-radius:50%;background:var(--blue-soft);color:var(--blue);display:grid;place-items:center;font-style:normal;font-size:.65rem;font-weight:800}
+.mk-sks{background:var(--card-soft);border:1px solid var(--bd);padding:.1rem .45rem;border-radius:999px;font-weight:700;color:var(--blue)}
+
+/* Right Inspector Card */
+.inspector-card{
+  background:var(--card);border:1px solid var(--bd);
+  border-radius:18px;padding:1.15rem;box-shadow:var(--shadow);
+}
+.inspector-head{
+  display:flex;justify-content:space-between;align-items:center;
+  margin-bottom:.75rem;
+}
+.inspector-profile{text-align:center;margin-top:.85rem}
+.avatar-lg{
+  width:76px;height:76px;margin:0 auto .55rem;border-radius:50%;
+  background:linear-gradient(135deg,#dbeafe,#eff6ff);
+  border:3px solid #fff;box-shadow:0 4px 14px rgba(36,87,167,.16);
+  display:grid;place-items:center;font-size:1.45rem;font-weight:800;color:var(--blue);
+}
+.profile-name{margin:0;font-size:1.02rem;font-weight:700}
+.profile-nim{font-family:var(--mono);font-size:.78rem;color:var(--mut);margin-top:.12rem}
+.profile-meta{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.85rem 0;font-size:.8rem}
+.profile-meta small{display:block;color:var(--mut);font-size:.71rem}
+.blue-split{
+  background:linear-gradient(135deg,#2457a7,#2f6ac7);
+  color:#fff;border-radius:14px;padding:.75rem .6rem;
+  display:grid;grid-template-columns:1fr 1fr;position:relative;
+}
+.blue-split::after{
+  content:"";position:absolute;left:50%;top:18%;bottom:18%;width:1px;background:rgba(255,255,255,.28);
+}
+.blue-split small{display:block;font-size:.7rem;color:rgba(255,255,255,.82)}
+.blue-split b{display:block;font-size:.94rem;margin-top:.12rem}
+
+.krs-list{display:flex;flex-direction:column;gap:.5rem;margin:.6rem 0}
+.krs-item{
+  display:flex;align-items:center;gap:.6rem;
+  padding:.5rem .6rem;border-radius:11px;
+  background:var(--card-soft);border:1px solid var(--bd);
+}
+.krs-ico{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:700;font-size:.74rem}
+.krs-ico.c1{background:#fde8ef;color:#db2777}
+.krs-ico.c2{background:#e6f2ff;color:#2563eb}
+.krs-ico.c3{background:#e7f9f0;color:#059669}
+.krs-body{flex:1;min-width:0}
+.krs-body small{display:block;font-size:.71rem;color:var(--mut);font-family:var(--mono)}
+.krs-body b{display:block;font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.krs-total{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:.45rem .65rem;border-radius:10px;background:var(--blue-soft);color:var(--blue);
+  font-size:.81rem;font-weight:700;
+}
+
+/* Forms & Table */
+label{display:block;font-size:.77rem;font-weight:600;color:var(--mut);margin:.6rem 0 .22rem}
+input,select{
+  width:100%;padding:.5rem .72rem;border:1px solid var(--bd);
+  border-radius:10px;background:var(--card-soft);color:var(--fg);font:inherit;
+}
+input:focus,select:focus{outline:none;border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px rgba(36,87,167,.12)}
+.btn{
+  border:0;background:var(--blue);color:#fff;border-radius:10px;
+  padding:.52rem .9rem;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+.btn:hover{background:var(--blue-dark)}
+.btn.ghost{background:var(--card);color:var(--blue);border:1px solid var(--bd)}
+.btn.ghost:hover{border-color:var(--blue);background:var(--blue-soft)}
+.btn.sm{padding:.36rem .7rem;font-size:.78rem}
+.row{display:flex;gap:.5rem;align-items:center}
+.row>*{flex:1;min-width:0}
+.row>.btn{flex:none}
+
+.tx-status{
+  margin-top:.65rem;padding:.5rem .7rem;border-radius:10px;
+  border:1px dashed var(--bd);background:var(--card-soft);
+  font-size:.78rem;color:var(--mut);
+  display:flex;justify-content:space-between;align-items:center;gap:.4rem;
+}
+
+.msg{margin:.6rem 0 0;padding:.48rem .72rem;border-radius:10px;font-size:.81rem;font-weight:600}
+.msg:empty{display:none}
+.msg.ok{background:var(--ok-soft);color:var(--ok)}
+.msg.err{background:var(--err-soft);color:var(--err)}
+.st.ok{color:var(--ok);font-weight:700}
+.st.err{color:var(--err);font-weight:700}
+
+.scroll{max-height:19.5rem;overflow:auto;border:1px solid var(--bd);border-radius:12px;margin-top:.65rem}
+table{width:100%;border-collapse:collapse;font-size:.83rem}
+th,td{padding:.52rem .72rem;border-bottom:1px solid var(--bd);text-align:left}
+thead th{position:sticky;top:0;background:var(--card-soft);color:var(--mut);font-size:.72rem;text-transform:uppercase;letter-spacing:.04em}
+tbody tr{cursor:pointer;transition:background .12s}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:var(--blue-soft)}
+tbody tr.selected td{background:var(--blue-soft);font-weight:600}
+.r{text-align:right}
+.mono{font-family:var(--mono);font-size:.79rem}
+
+details{border:1px solid var(--bd);border-radius:10px;padding:.45rem .7rem;margin-bottom:.4rem;background:var(--card-soft)}
+summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:.5rem;font-size:.81rem;list-style:none}
+summary::-webkit-details-marker{display:none}
+.method{font-family:var(--mono);font-size:.7rem;font-weight:700;padding:.12rem .42rem;border-radius:6px;background:var(--blue-soft);color:var(--blue)}
+pre{margin:.5rem 0 0;padding:.6rem;background:#fff;border:1px solid var(--bd);border-radius:8px;overflow:auto;font-family:var(--mono);font-size:.74rem}
+
+.sh1{--c:var(--s1)}
+.sh2{--c:var(--s2)}
+.sh3{--c:var(--s3)}
+.sh4{--c:var(--s4)}
+.spin{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- SIDEBAR ADMIN -->
+  <aside class="sidebar" id="sidebar">
+    <div>
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+            <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"></path>
+          </svg>
+        </div>
+        <div>
+          <span class="brand-name">Siakad</span>
+          <span class="brand-role">Admin Klaster</span>
+        </div>
+      </div>
+
+      <div class="nav-label">Manajemen DDBMS</div>
+      <nav class="nav-list">
+        <button class="nav-item active" onclick="goSec('sec-home',this)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
+          Dashboard Klaster
+        </button>
+        <button class="nav-item" onclick="goSec('sec-shard',this)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg>
+          Distribusi Shard
+        </button>
+        <button class="nav-item" onclick="goSec('sec-all',this)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>
+          Data Mahasiswa
+        </button>
+        <button class="nav-item" onclick="goSec('sec-tf',this)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3v4H7V3"/><path d="m7 17-4-4 4-4"/><path d="m17 13 4 4-4 4"/></svg>
+          Transfer UKT (2PC)
+        </button>
+        <button class="nav-item" onclick="goSec('sec-mk',this)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          Replika Mata Kuliah
+        </button>
+      </nav>
+
+      <div class="nav-label">Monitoring</div>
+      <nav class="nav-list">
+        <button class="nav-item" onclick="goSec('sec-inspector',this)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          Inspektor NIM & KRS
+        </button>
+        <button class="nav-item" onclick="goSec('sec-log',this)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          Log Koordinator
+        </button>
+      </nav>
+    </div>
+
+    <div class="sidebar-footer">
+      <div id="connStatus" class="cluster-badge">
+        <span class="dot"></span>
+        <span>Menghubungkan...</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="workspace">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="top-left">
+        <button class="icon-circle" type="button" onclick="$('sidebar').classList.toggle('open')" aria-label="Buka menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+        <form class="search-pill" onsubmit="event.preventDefault();$('nim').value=$('nimTop').value;cari()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="nimTop" value="2024007" inputmode="numeric" placeholder="Inspeksi cepat NIM mahasiswa (Point Query)...">
+          <button type="submit">Inspeksi</button>
+        </form>
+      </div>
+
+      <div class="top-right">
+        <button class="icon-circle" type="button" onclick="segarkanSemua()" title="Segarkan Seluruh Klaster">
+          <svg id="refreshIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        </button>
+        <div class="admin-chip">
+          <div class="mini-avatar">AD</div>
+          <div>
+            <b>Administrator</b>
+            <small id="topShardInfo">Koordinator DDBMS</small>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="content-grid">
+      <!-- CENTER ADMIN PANEL -->
+      <div class="center-col">
+        <!-- HERO BANNER ADMIN -->
+        <section class="hero" id="sec-home">
+          <div>
+            <span class="hero-tag">Mode Administrator · Koordinator</span>
+            <h1>Konsol Admin SIAKAD Terdistribusi</h1>
+            <p>Pantau partisi hash NIM, replikasi mata kuliah, dan transaksi lintas shard 2-Phase Commit</p>
+          </div>
+          <div class="hero-stats">
+            <div class="hero-pill">
+              <small>Total Saldo UKT</small>
+              <b id="total">-</b>
+            </div>
+            <div class="hero-pill">
+              <small>Total Mahasiswa</small>
+              <b id="jml">-</b>
+            </div>
+          </div>
+        </section>
+
+        <!-- DISTRIBUSI SHARD (DONUTS) -->
+        <section class="card" id="sec-shard">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">Monitoring Distribusi Shard</h2>
+              <span class="sec-sub">Sebaran mahasiswa dan akumulasi saldo UKT di tiap partisi</span>
+            </div>
+            <span class="pill-tag">Hash Sharding NIM</span>
+          </div>
+          <div class="donut-grid" id="shards"></div>
+          <p class="msg" id="errR" role="status"></p>
+        </section>
+
+        <!-- OPERASI ADMIN: SCATTER-GATHER + TRANSFER 2PC -->
+        <div class="two-col">
+          <section class="card" id="sec-all">
+            <div class="sec-head">
+              <div>
+                <h2 class="sec-title">Semua Mahasiswa</h2>
+                <span class="sec-sub">Scatter-gather seluruh shard · klik baris untuk inspeksi</span>
+              </div>
+              <button class="btn ghost sm" type="button" onclick="muatSemua()">Sinkronkan</button>
+            </div>
+            <input id="q" placeholder="Filter NIM atau nama mahasiswa..." oninput="tabel()" aria-label="Filter">
+            <p class="msg" id="msgList" role="status"></p>
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr><th>NIM</th><th>Nama Mahasiswa</th><th class="r">Saldo UKT</th></tr>
+                </thead>
+                <tbody id="tbody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card" id="sec-tf">
+            <div class="sec-head">
+              <div>
+                <h2 class="sec-title">Alihkan Saldo UKT</h2>
+                <span class="sec-sub">Eksekusi transaksi antar mahasiswa</span>
+              </div>
+              <span class="pill-tag">2PC</span>
+            </div>
+            <form onsubmit="transfer(event)">
+              <label for="from">NIM Asal</label>
+              <input id="from" required inputmode="numeric" placeholder="Contoh: 2024007">
+              <label for="to">NIM Tujuan</label>
+              <input id="to" required inputmode="numeric" placeholder="Contoh: 2024008">
+              <label for="amt">Jumlah Transfer (Rp)</label>
+              <input id="amt" type="number" min="1" required placeholder="Contoh: 250000">
+              <div class="tx-status">
+                <span>Mode protokol</span>
+                <strong id="txMode">Siap dijalankan</strong>
+              </div>
+              <div style="margin-top:.8rem">
+                <button class="btn" type="submit" style="width:100%">Jalankan Transfer UKT</button>
+              </div>
+            </form>
+            <p class="msg" id="msgTf" role="status"></p>
+          </section>
+        </div>
+
+        <!-- KATALOG MATA KULIAH (REPLIKA) -->
+        <section id="sec-mk">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">Katalog Mata Kuliah (Replika Semua Shard)</h2>
+              <span class="sec-sub">Data master tereplikasi penuh di seluruh node shard</span>
+            </div>
+            <button class="btn ghost sm" type="button" onclick="muatMk()">Baca dari Replika</button>
+          </div>
+          <div class="mk-carousel" id="mkList"></div>
+        </section>
+
+        <!-- LOG KOORDINATOR -->
+        <section class="card" id="sec-log">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">Log Permintaan Koordinator</h2>
+              <span class="sec-sub">Audit status HTTP, latensi eksekusi, dan payload JSON</span>
+            </div>
+            <button class="btn ghost sm" type="button" onclick="logs.length=0;renderLogs()">Bersihkan Log</button>
+          </div>
+          <div id="log"><small style="color:var(--mut)">Belum ada permintaan.</small></div>
+        </section>
+      </div>
+
+      <!-- RIGHT PANEL: ADMIN INSPECTOR -->
+      <aside class="right-col" id="sec-inspector">
+        <div class="inspector-card">
+          <div class="inspector-head">
+            <div>
+              <h2 class="sec-title">Inspektor Mahasiswa</h2>
+              <span class="sec-sub">Point Query berdasarkan NIM</span>
+            </div>
+            <span class="pill-tag">Admin</span>
+          </div>
+
+          <form class="row" onsubmit="event.preventDefault();$('nimTop').value=$('nim').value;cari()">
+            <input id="nim" value="2024007" inputmode="numeric" placeholder="Masukkan NIM...">
+            <button class="btn sm" type="submit">Cek</button>
+          </form>
+
+          <div class="inspector-profile" id="hasilCari" aria-live="polite"></div>
+        </div>
+
+        <div class="inspector-card">
+          <div class="sec-head" style="margin-bottom:.35rem">
+            <div>
+              <h2 class="sec-title">Kelola KRS Mahasiswa</h2>
+              <span class="sec-sub">Tersimpan langsung di shard pemilik NIM</span>
+            </div>
+          </div>
+
+          <div id="krs"></div>
+
+          <label for="mk">Tambahkan Mata Kuliah</label>
+          <div class="row">
+            <select id="mk"></select>
+            <button class="btn ghost sm" type="button" onclick="ambilMk()">+ Tambah</button>
+          </div>
+          <p class="msg" id="msgCari" role="status"></p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const say = (el, ok, text) => { el.className = 'msg ' + (ok ? 'ok' : 'err'); el.textContent = text; };
+const initials = s => String(s || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+
+const logs = [];
+let semua = [];
+let selectedNim = '2024007';
+
+const mkThemes = [
+  {
+    bg: '#fff3e6',
+    svg: `<svg width="92" height="62" viewBox="0 0 96 68" fill="none">
+      <circle cx="24" cy="22" r="10" fill="#fb7185"/>
+      <rect x="44" y="14" width="22" height="22" rx="5" transform="rotate(14 44 14)" fill="#60a5fa"/>
+      <polygon points="74,52 88,26 92,54" fill="#facc15"/>
+      <path d="M14 52 L34 38 L46 54 Z" fill="#34d399"/>
+    </svg>`
+  },
+  {
+    bg: '#eef6ff',
+    svg: `<svg width="92" height="62" viewBox="0 0 96 68" fill="none">
+      <circle cx="72" cy="18" r="11" fill="#93c5fd"/>
+      <path d="M22 52 L34 22 L46 52 Z" fill="#3b82f6"/>
+      <rect x="29" y="52" width="10" height="7" rx="2" fill="#f59e0b"/>
+      <circle cx="34" cy="36" r="4" fill="#fff"/>
+      <path d="M56 44 H82 L76 56 H62 Z" fill="#34d399"/>
+    </svg>`
+  },
+  {
+    bg: '#fdf2f8',
+    svg: `<svg width="92" height="62" viewBox="0 0 96 68" fill="none">
+      <ellipse cx="48" cy="34" rx="26" ry="10" stroke="#60a5fa" stroke-width="2.5" transform="rotate(30 48 34)"/>
+      <ellipse cx="48" cy="34" rx="26" ry="10" stroke="#f472b6" stroke-width="2.5" transform="rotate(-30 48 34)"/>
+      <ellipse cx="48" cy="34" rx="26" ry="10" stroke="#34d399" stroke-width="2.5"/>
+      <circle cx="48" cy="34" r="6" fill="#f59e0b"/>
+    </svg>`
+  }
+];
+
+function goSec(id, btn) {
+  document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  $('sidebar').classList.remove('open');
+  const el = $(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function setConn(online) {
+  const el = $('connStatus');
+  el.className = 'cluster-badge ' + (online ? 'online' : 'offline');
+  el.innerHTML = `<span class="dot"></span><span>${online ? 'Cluster Online' : 'Server Offline'}</span>`;
+}
+
+function renderLogs() {
+  if (!logs.length) {
+    $('log').innerHTML = '<small style="color:var(--mut)">Belum ada permintaan.</small>';
+    return;
+  }
+  $('log').innerHTML = logs.map(l => `<details>
+    <summary>
+      <span><span class="method">${l.method}</span> <span class="mono">${esc(l.path)}</span></span>
+      <span><span class="st ${l.status >= 200 && l.status < 300 ? 'ok' : 'err'}">${l.status}</span> <small style="color:var(--mut)">${l.ms} ms</small></span>
+    </summary>
+    <pre>${esc(JSON.stringify(l.data, null, 2))}</pre>
+  </details>`).join('');
+}
+
+async function api(path, body) {
+  const t = performance.now();
+  let status = 'ERR', data = { error: 'Server tidak terjangkau. Jalankan node server.js' };
+  try {
+    const r = await fetch(path, body && {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    status = r.status;
+    data = await r.json();
+    setConn(true);
+  } catch (e) {
+    setConn(false);
+  }
+  const ms = Math.round(performance.now() - t);
+  logs.unshift({ method: body ? 'POST' : 'GET', path, status, ms, data });
+  logs.length = Math.min(logs.length, 10);
+  renderLogs();
+  return { ok: status >= 200 && status < 300, status, data };
+}
+
+function donutCard(cls, count, total, title, sub) {
+  const r = 41, c = 2 * Math.PI * r;
+  const pct = total > 0 ? Math.min(1, count / total) : 0;
+  const offset = c * (1 - pct);
+  return `<div class="donut-item ${cls}">
+    <div class="ring-wrap">
+      <svg width="102" height="102" viewBox="0 0 102 102">
+        <circle class="ring-bg" cx="51" cy="51" r="${r}"></circle>
+        <circle class="ring-fg" cx="51" cy="51" r="${r}" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"></circle>
+      </svg>
+      <div class="ring-val">${count}</div>
+    </div>
+    <div class="donut-legend">
+      <span class="legend-dot"></span>
+      <div><b>${esc(title)}</b><small>${esc(sub)}</small></div>
+    </div>
+  </div>`;
+}
+
+async function muatRingkasan() {
+  const [s, t] = await Promise.all([api('/stats'), api('/total-saldo')]);
+  if (!s.ok || !t.ok) return say($('errR'), false, (s.ok ? t : s).data.error);
+  $('errR').textContent = ''; $('errR').className = 'msg';
+
+  const totalMhs = s.data.reduce((a, x) => a + x.jumlah, 0);
+  $('total').textContent = rp(t.data.total);
+  $('jml').textContent = totalMhs + ' mhs';
+  $('topShardInfo').textContent = `${s.data.length} Shard Aktif`;
+
+  const shardCards = s.data.map((x, i) => {
+    const saldo = (t.data.per_shard && t.data.per_shard[i] !== undefined) ? t.data.per_shard[i] : 0;
+    return donutCard(`sh${x.shard}`, x.jumlah, totalMhs, `Shard ${x.shard}`, `${x.jumlah}/${totalMhs} · ${rp(saldo)}`);
+  }).join('');
+
+  const totalCard = donutCard('sh4', totalMhs, Math.max(totalMhs, 1), 'Total Klaster', rp(t.data.total));
+  $('shards').innerHTML = shardCards + totalCard;
+}
+
+async function muatMk() {
+  const r = await api('/matakuliah');
+  if (!r.ok) return say($('errR'), false, r.data.error);
+
+  $('mkList').innerHTML = r.data.map((m, i) => {
+    const th = mkThemes[i % mkThemes.length];
+    return `<article class="mk-card">
+      <div class="mk-art" style="background:${th.bg}">${th.svg}</div>
+      <h3 title="${esc(m.nama)}">${esc(m.nama)}</h3>
+      <div class="mk-meta">
+        <span>Kode: <b class="mono">${esc(m.kode)}</b></span>
+        <span>Replika di seluruh shard</span>
+      </div>
+      <div class="mk-foot">
+        <span class="mk-rep"><i>R</i>Semua Node</span>
+        <span class="mk-sks">${m.sks} SKS</span>
+      </div>
+    </article>`;
+  }).join('');
+
+  const dipilih = $('mk').value;
+  $('mk').innerHTML = r.data.map(m => `<option value="${esc(m.kode)}">${esc(m.kode)} - ${esc(m.nama)}</option>`).join('');
+  if (dipilih) $('mk').value = dipilih;
+}
+
+async function cari(simpanPesan) {
+  const nim = $('nim').value.trim();
+  $('nimTop').value = nim;
+  selectedNim = nim;
+  tabel();
+  if (simpanPesan !== true) { $('msgCari').textContent = ''; $('msgCari').className = 'msg'; }
+
+  const r = await api('/mahasiswa/' + encodeURIComponent(nim));
+  if (!r.ok) {
+    $('hasilCari').innerHTML = `<div class="avatar-lg">!</div>
+      <h3 class="profile-name">Mahasiswa Tidak Ditemukan</h3>
+      <div class="profile-nim">${esc(nim || '-')}</div>`;
+    $('krs').innerHTML = '';
+    return say($('msgCari'), false, r.data.error);
+  }
+
+  const m = r.data;
+  $('hasilCari').innerHTML = `
+    <div class="avatar-lg">${esc(initials(m.nama))}</div>
+    <h3 class="profile-name">${esc(m.nama)}</h3>
+    <div class="profile-nim">${esc(m.nim)}</div>
+    <div class="profile-meta">
+      <div><small>Program Studi</small><b>${esc(m.prodi)}</b></div>
+      <div><small>Hash Routing</small><b>Partisi #${m.shard}</b></div>
+    </div>
+    <div class="blue-split">
+      <div><small>Saldo UKT</small><b>${rp(m.saldo_ukt)}</b></div>
+      <div><small>Lokasi Shard</small><b>Shard ${m.shard}</b></div>
+    </div>`;
+
+  const k = await api('/krs/' + encodeURIComponent(nim));
+  if (!k.ok) { $('krs').innerHTML = ''; return; }
+  if (!k.data.krs.length) {
+    $('krs').innerHTML = '<small style="color:var(--mut)">Belum mengambil mata kuliah.</small>';
+    return;
+  }
+  const icons = ['c1', 'c2', 'c3'];
+  $('krs').innerHTML = `
+    <div class="krs-list">
+      ${k.data.krs.map((x, i) => `<div class="krs-item">
+        <div class="krs-ico ${icons[i % 3]}">${x.sks}</div>
+        <div class="krs-body">
+          <small>${esc(x.kode_mk)} · ${x.sks} SKS</small>
+          <b title="${esc(x.nama)}">${esc(x.nama)}</b>
+        </div>
+      </div>`).join('')}
+    </div>
+    <div class="krs-total"><span>Total SKS Diambil</span><span>${k.data.total_sks} SKS</span></div>`;
+}
+
+async function ambilMk() {
+  const r = await api('/krs', { nim: $('nim').value.trim(), kode_mk: $('mk').value });
+  say($('msgCari'), r.ok, r.ok ? `Berhasil menambahkan ${r.data.kode_mk} ke Shard ${r.data.shard}` : 'Gagal: ' + r.data.error);
+  if (r.ok) cari(true);
+}
+
+async function transfer(e) {
+  e.preventDefault();
+  const from = $('from').value.trim(), to = $('to').value.trim(), amount = Number($('amt').value);
+  $('txMode').textContent = 'Mengecek shard asal & tujuan...';
+  const [a, b] = await Promise.all([
+    api('/mahasiswa/' + encodeURIComponent(from)),
+    api('/mahasiswa/' + encodeURIComponent(to))
+  ]);
+  const lintas = a.ok && b.ok && a.data.shard !== b.data.shard;
+  $('txMode').textContent = !(a.ok && b.ok)
+    ? 'NIM tidak valid'
+    : lintas
+      ? `2PC Lintas Shard (${a.data.shard} ⇄ ${b.data.shard})`
+      : `Transaksi Lokal (Shard ${a.data.shard})`;
+
+  const jenis = !(a.ok && b.ok)
+    ? ''
+    : lintas
+      ? ` Lintas shard (${a.data.shard} dan ${b.data.shard}) memakai 2PC.`
+      : ` Satu shard (${a.data.shard}), transaksi lokal.`;
+  const r = await api('/transfer-ukt', { from, to, amount });
+  say($('msgTf'), r.ok, r.ok ? `Berhasil (${r.data.status}).` + jenis : 'Ditolak: ' + r.data.error);
+
+  await muatRingkasan();
+  if (r.ok) {
+    muatSemua();
+    if (selectedNim === from || selectedNim === to) cari(true);
+  }
+}
+
+async function muatSemua() {
+  const r = await api('/mahasiswa');
+  if (!r.ok) return say($('msgList'), false, r.data.error);
+  say($('msgList'), true, `${r.data.length} mahasiswa dikumpulkan dari seluruh shard.`);
+  semua = r.data;
+  tabel();
+}
+
+function pilihMhs(nim) {
+  $('nim').value = nim;
+  $('nimTop').value = nim;
+  cari();
+}
+
+function tabel() {
+  const q = $('q').value.toLowerCase();
+  const list = semua.filter(m => (m.nim + ' ' + m.nama).toLowerCase().includes(q));
+  $('tbody').innerHTML = list.length
+    ? list.map(m => `<tr class="${m.nim === selectedNim ? 'selected' : ''}" onclick="pilihMhs('${esc(m.nim)}')" title="Klik untuk inspeksi mahasiswa">
+        <td class="mono">${esc(m.nim)}</td>
+        <td>${esc(m.nama)}</td>
+        <td class="r">${rp(m.saldo_ukt)}</td>
+      </tr>`).join('')
+    : `<tr><td colspan="3" style="text-align:center;color:var(--mut);padding:1rem">${semua.length ? 'Tidak ada data cocok.' : 'Memuat data mahasiswa...'}</td></tr>`;
+}
+
+async function segarkanSemua() {
+  $('refreshIcon').classList.add('spin');
+  await Promise.all([muatRingkasan(), muatMk(), muatSemua()]);
+  $('refreshIcon').classList.remove('spin');
+}
+
+segarkanSemua();
+cari();
+</script>
+</body>
+</html>
